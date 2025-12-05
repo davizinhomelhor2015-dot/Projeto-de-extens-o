@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Balcão para o Cidadão — projeto de extensão da Universidade Católica do Salvador.">
+  <title>Balcão para o Cidadão — UCSal</title>
+
+  <!-- Fonte -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg-1: #020617;
+      --bg-2: #0b2a5f;
+      --accent-cyan: #06b6d4;
+      --accent-purple: #7c3aed;
+      --accent-pink: #ec4899;
+      --skip-blue: #29b6f6; /* botão pular azul */
+      --skip-text: #000000; /* texto preto no botão pular */
+      --text: #e8faff;
+      --muted: #9cc7d6;
+      --card: rgba(2,6,23,0.55);
+      --glass: rgba(255,255,255,0.02);
+      --radius: 16px;
+      --maxw: 1200px;
+      --nav-h: 72px;
+      --fast: .22s;
+      --med: .5s;
+    }
+
+    /* Reset */
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+    body{
+      font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:
+        radial-gradient(800px 400px at 10% 10%, rgba(6,182,212,0.06), transparent),
+        radial-gradient(700px 350px at 90% 90%, rgba(124,58,237,0.05), transparent),
+        linear-gradient(180deg,var(--bg-1), var(--bg-2));
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      overflow-y: hidden; /* bloqueado durante intro */
+      -webkit-overflow-scrolling: touch;
+      user-select: none;
+      line-height:1.45;
+    }
+    body.revealed { overflow-y: auto !important; user-select: auto; }
+
+    /* site container */
+    .site-wrap{ max-width:var(--maxw); margin:0 auto; padding:20px; position:relative; z-index:2; }
+
+    /* background glows */
+    .glow-left, .glow-right {
+      position:fixed; width:520px; height:520px; filter: blur(140px); opacity:.12; pointer-events:none; z-index:0;
+    }
+    .glow-left{ left:-8%; top:-12%; background: radial-gradient(circle,#06b6d4, transparent 60%); }
+    .glow-right{ right:-8%; bottom:-8%; background: radial-gradient(circle,#7c3aed, transparent 60%); }
+
+    /* INTRO OVERLAY */
+    .intro-video-container{
+      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+      background: linear-gradient(180deg, rgba(2,6,23,0.98), rgba(2,6,23,0.98));
+      z-index:9999; transition: opacity var(--med) ease; pointer-events:auto;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .intro-video-container.fading{ opacity:0; pointer-events:none; }
+    .intro-video-container.hidden{ display:none; }
+
+    .intro-video{
+      width:100%; height:100%; object-fit:cover; background:var(--bg-1); max-height:100vh;
+    }
+
+    .video-overlay{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+
+    .video-status{
+      pointer-events:auto; background: rgba(2,6,23,0.56); padding:12px 16px;
+      border-radius:12px; color:var(--text); box-shadow: 0 14px 60px rgba(0,0,0,0.6);
+      max-width:86%; font-size:15px; display:flex; gap:12px; align-items:center;
+    }
+    .video-error { background: rgba(180,30,30,0.95); color:#fff; }
+
+    .loading-spinner{
+      width:40px; height:40px; border-radius:50%; border:4px solid rgba(255,255,255,0.08);
+      border-top-color: var(--accent-cyan); animation: spin .95s linear infinite; flex:0 0 40px;
+    }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* SKIP button (right) - blue bg and black text */
+    .skip-button{
+      position:fixed; right:18px; bottom:18px;
+      background: var(--skip-blue);
+      color: var(--skip-text);
+      border: none;
+      padding:12px 18px;
+      border-radius:12px;
+      font-weight:800;
+      cursor:pointer;
+      z-index:10001;
+      box-shadow: 0 12px 40px rgba(41,182,246,0.18);
+      transition: transform var(--fast), box-shadow var(--fast), opacity var(--fast);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .skip-button:hover{ transform:translateY(-4px); box-shadow: 0 22px 70px rgba(41,182,246,0.18); }
+    .skip-button:focus{ outline: 3px solid rgba(0,0,0,0.12); outline-offset: 3px; }
+
+    /* NAV - centered logo */
+    nav{ position:fixed; top:12px; left:0; right:0; z-index:60; pointer-events:none; }
+    .nav-inner{ pointer-events:auto; margin:0 auto; max-width:var(--maxw); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 18px; border-radius:12px; background: linear-gradient(180deg, rgba(255,255,255,0.012), rgba(255,255,255,0.008)); backdrop-filter: blur(6px); }
+    .nav-left, .nav-right{ display:flex; gap:12px; align-items:center; }
+    .nav-links{ display:flex; gap:10px; list-style:none; align-items:center; }
+    .nav-links a{ color:var(--muted); text-decoration:none; padding:8px 12px; border-radius:10px; font-weight:700; font-size:14px; transition: all var(--fast); }
+    .nav-links a:hover{ background: rgba(255,255,255,0.02); color:var(--text); transform: translateY(-3px); }
+    .nav-brand{ position:absolute; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; font-weight:900; color:var(--accent-cyan); pointer-events:none; text-shadow: 0 6px 26px rgba(6,182,212,0.06); }
+    .nav-brand img{ width:48px; height:48px; object-fit:contain; border-radius:10px; filter: drop-shadow(0 10px 30px rgba(60,132,255,0.06)); }
+
+    /* mobile hamburger */
+    .hamburger{ display:none; width:44px; height:44px; border-radius:10px; background:transparent; border:1px solid rgba(255,255,255,0.03); color:var(--accent-cyan); align-items:center; justify-content:center; cursor:pointer; }
+    .mobile-panel{ position:fixed; top:var(--nav-h); left:12px; right:12px; background: rgba(2,6,23,0.98); padding:12px; border-radius:12px; z-index:2000; display:none; flex-direction:column; gap:8px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+    .mobile-panel a{ color:var(--text); padding:10px 12px; border-radius:8px; text-decoration:none; font-weight:700; display:block; }
+
+    /* HERO */
+    .hero{ padding-top:120px; padding-bottom:48px; text-align:center; z-index:2; }
+    .hero-card{ margin:0 auto; max-width:920px; padding:28px; border-radius:18px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border:1px solid rgba(255,255,255,0.03); backdrop-filter: blur(6px); box-shadow: 0 30px 80px rgba(2,6,23,0.6); display:flex; flex-direction:column; gap:16px; align-items:center; }
+    .hero-logo{ width:220px; height:220px; border-radius:20px; overflow:hidden; display:flex; align-items:center; justify-content:center; background: linear-gradient(135deg, rgba(6,182,212,0.06), rgba(124,58,237,0.04)); border:1px solid rgba(255,255,255,0.03); box-shadow: 0 20px 60px rgba(12,20,40,0.6); }
+    .hero-logo img{ width:86%; height:86%; object-fit:contain; display:block; }
+    h1{ font-size:36px; font-weight:900; margin:0; background: linear-gradient(135deg,var(--accent-cyan),var(--accent-purple)); -webkit-background-clip:text; color:transparent; text-align:center; }
+    .subtitle{ color:var(--muted); font-size:15px; margin-top:4px; text-align:center; }
+
+    /* CONTENT */
+    .content{ max-width:980px; margin:28px auto 80px; padding:0 16px; display:flex; flex-direction:column; gap:16px; }
+    .card{ background: var(--card); border-radius:12px; padding:18px; border:1px solid rgba(255,255,255,0.03); backdrop-filter: blur(6px); }
+    .card h2{ color:var(--accent-cyan); margin:0 0 8px 0; font-size:18px; }
+    .card p{ color:var(--muted); line-height:1.6; margin:0; }
+    .values-grid{ display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); margin-top:12px; }
+    .value{ padding:12px; border-radius:10px; background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.008)); border:1px solid rgba(255,255,255,0.02); color:var(--muted); }
+
+    .instagram-card{ display:flex; flex-direction:column; align-items:center; gap:12px; padding:18px; border-radius:12px; background: linear-gradient(135deg, rgba(147,51,234,0.05), rgba(236,72,153,0.04)); }
+    .qr-code{ background:#fff; padding:8px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.12); }
+    .instagram-btn{ display:inline-flex; align-items:center; gap:8px; background:linear-gradient(135deg,#9333ea,#ec4899); color:#fff; padding:8px 12px; border-radius:10px; text-decoration:none; font-weight:700; }
+
+    footer{ text-align:center; color:var(--muted); padding:28px 18px; border-top:1px solid rgba(255,255,255,0.02); margin-top:8px; }
+
+    /* responsive */
+    @media (max-width:900px){
+      .nav-links{ display:none; }
+      .hamburger{ display:flex; }
+      .hero-logo{ width:160px; height:160px; }
+      h1{ font-size:28px; }
+      .site-wrap{ padding:16px; }
+      .glow-left, .glow-right { display:none; }
+    }
+
+    .hidden{ display:none !important; }
+  </style>
+</head>
+<body>
+  <!-- INTRO OVERLAY -->
+  <div class="intro-video-container" id="introContainer" role="dialog" aria-modal="true" aria-label="Vídeo de introdução">
+    <video id="introVideo" class="intro-video" autoplay muted playsinline preload="auto"
+           poster="https://via.placeholder.com/1600x900/02070d/ffffff?text=Carregando+vídeo"
+           aria-describedby="videoStatus">
+      <source src="https://customer-assets.emergentagent.com/job_a01478e7-d0ab-4e9b-a2c4-af1acd72ed8e/artifacts/klykq724_Gostar%C3%ADamos%20de%20agradecer%20ao%20col%C3%A9gio%20%40colegiosantaclara.salvador%20%21%21A%20troca%20de%20experi%C3%AAncias%20foi%20in.mp4" type="video/mp4">
+      Seu navegador não suporta reprodução de vídeo.
+    </video>
+
+    <div class="video-overlay" aria-hidden="false">
+      <div id="videoStatus" class="video-status" role="status" aria-live="polite">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div style="text-align:left;">
+          <div style="font-weight:800;color:var(--text)">Introdução</div>
+          <div style="color:var(--muted);font-size:13px">Carregando vídeo…</div>
+        </div>
+      </div>
+
+      <div id="videoError" class="video-status video-error hidden" role="alert" aria-live="assertive">
+        <div style="font-weight:800">Erro</div>
+        <div style="color:#ffdede;font-size:13px">Não foi possível carregar o vídeo. Você será direcionado ao site.</div>
+      </div>
+    </div>
+
+    <!-- principal: botão Pular azul com texto preto (apenas um) -->
+    <button id="skipButton" class="skip-button" aria-label="Pular vídeo">Pular</button>
+  </div>
+
+  <!-- MAIN SITE -->
+  <main id="mainSite" class="main-site" aria-hidden="true">
+    <div class="glow-left" aria-hidden="true"></div>
+    <div class="glow-right" aria-hidden="true"></div>
+
+    <div class="site-wrap">
+      <!-- NAV -->
+      <nav id="navbar" aria-label="Navegação principal">
+        <div class="nav-inner" id="navInner">
+          <div class="nav-left">
+            <div id="hamburgerBtn" class="hamburger" role="button" aria-label="Abrir menu" aria-expanded="false">☰</div>
+          </div>
+
+          <!-- centered brand / logo -->
+          <div class="nav-brand" aria-hidden="true">
+            <img src="https://customer-assets.emergentagent.com/job_b08715ae-8740-4bcb-803f-915d1ce2bc24/artifacts/kisdfyxl_BackgroundEraser_20251201_180107491.png" alt="Logo" onerror="this.src='https://via.placeholder.com/80x80/0ea5e9/ffffff?text=Logo'">
+            <span>Balcão para o Cidadão</span>
+          </div>
+
+          <div class="nav-right">
+            <ul id="navLinks" class="nav-links" role="menubar">
+              <li role="none"><a role="menuitem" href="#sobre">Sobre</a></li>
+              <li role="none"><a role="menuitem" href="#missao">Missão</a></li>
+              <li role="none"><a role="menuitem" href="#objetivo">Objetivo</a></li>
+              <li role="none"><a role="menuitem" href="#valores">Valores</a></li>
+              <li role="none"><a role="menuitem" href="#contato">Contato</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+
+      <!-- cloned panel for mobile -->
+      <div id="mobilePanel" class="mobile-panel" aria-hidden="true"></div>
+
+      <!-- HERO -->
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-card" role="region" aria-labelledby="heroTitle">
+          <div class="hero-logo" aria-hidden="true">
+            <img src="https://customer-assets.emergentagent.com/job_b08715ae-8740-4bcb-803f-915d1ce2bc24/artifacts/kisdfyxl_BackgroundEraser_20251201_180107491.png" alt="Logo Hero" onerror="this.src='https://via.placeholder.com/220x220/0ea5e9/ffffff?text=Logo'">
+          </div>
+          <div style="text-align:center;">
+            <h1 id="heroTitle" tabindex="-1">Balcão para o Cidadão</h1>
+            <div class="subtitle">Universidade Católica do Salvador — Projeto de Extensão</div> <div class="subtitle"> “Você não é produto das circunstâncias, mas sim da sua decisão” (Viktor Frankl)
+          </div>
+        </div>
+      </section>
+
+      <!-- CONTENT -->
+      <div class="content" id="contentArea">
+        <section id="sobre" class="card" aria-labelledby="sobreTitle">
+          <h2 id="sobreTitle">O que é</h2>
+          <p>O Balcão para o Cidadão é um projeto de extensão da UCSal voltado para ações sociais e educativas. Conduzido por alunos dos cursos de Direito, Psicologia, Nutrição e outros, o projeto atua sob a orientação da professora Denise Gersen Pinto Coelho.</p>
+          <p>Busca unir teoria e prática, promovendo oficinas, debates e rodas de conversa para estimular a cidadania e a transformação social.</p>
+        </section>
+
+        <section id="missao" class="card" aria-labelledby="missaoTitle">
+          <h2 id="missaoTitle">Missão</h2>
+          <p>Estudar, aprender e compartilhar conhecimento com estudantes do ensino fundamental e médio, despertando novas possibilidades e promovendo a transformação pessoal através da educação.</p>
+        </section>
+
+        <section id="objetivo" class="card" aria-labelledby="objetivoTitle">
+          <h2 id="objetivoTitle">Objetivo</h2>
+          <p>Promover conscientização política, social e cultural, incentivando jovens a aplicarem a teoria na prática de forma simples, objetiva e lúdica. Jovens dialogam com outros jovens sobre temas atuais em escolas públicas e privadas, desenvolvendo habilidades para o crescimento pessoal e coletivo.</p>
+        </section>
+
+        <section id="valores" class="card" aria-labelledby="valoresTitle">
+          <h2 id="valoresTitle">Valores</h2>
+          <div class="values-grid" role="list">
+            <div class="value" role="listitem"><strong>Motivação e Inspiração</strong><p style="margin-top:6px;color:var(--muted)">Estimular jovens a explorarem novas possibilidades na vida.</p></div>
+            <div class="value" role="listitem"><strong>Informação e Conscientização</strong><p style="margin-top:6px;color:var(--muted)">Oferecer conhecimento de forma clara e acessível.</p></div>
+            <div class="value" role="listitem"><strong>Diálogo e Participação</strong><p style="margin-top:6px;color:var(--muted)">Incentivar a troca de ideias e experiências entre estudantes.</p></div>
+            <div class="value" role="listitem"><strong>Transformação Social</strong><p style="margin-top:6px;color:var(--muted)">Promover ações que impactem positivamente a comunidade escolar.</p></div>
+          </div>
+        </section>
+
+        <section class="instagram-card card" aria-labelledby="instaTitle">
+          <h2 id="instaTitle">Siga-nos no Instagram</h2>
+          <p style="color:var(--muted)">Acompanhe nossas ações e fique por dentro das novidades</p>
+          <div class="qr-code" aria-hidden="false">
+            <img loading="lazy" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://instagram.com/balcaoparaocidadao_" alt="QR Code Instagram">
+          </div>
+          <a href="https://instagram.com/balcaoparaocidadao_" target="_blank" rel="noopener" class="instagram-btn">@balcaoparaocidadao_</a>
+        </section>
+
+        <section id="contato" class="card" aria-labelledby="contatoTitle">
+          <h2 id="contatoTitle">Contato</h2>
+          <p>Para dúvidas, parcerias ou informações, envie um e-mail para: <a class="email-link" href="mailto:balcaoparaocidadao1@gmail.com" style="color:var(--accent-cyan);font-weight:700;">balcaoparaocidadao1@gmail.com</a></p>
+        </section>
+      </div>
+
+      <footer>
+        <p>Projeto de extensão — Universidade Católica do Salvador (UCSal)</p>
+        <p style="color:var(--muted)">© <span id="yearSpan"></span> Todos os direitos reservados</p>
+      </footer>
+    </div>
+  </main>
+
+  <noscript>
+    <style>
+      .intro-video-container{ display:none !important; }
+      .main-site{ display:block !important; }
+    </style>
+    <div style="padding:14px; background:#111; color:#fff; text-align:center;">JavaScript está desativado — a introdução em vídeo foi ignorada.</div>
+  </noscript>
+
+  <script>
+    (function(){
+      // CONFIG: definir URL se quiser redirecionar após intro
+      const REDIRECT_URL = null;
+
+      // elements
+      const introContainer = document.getElementById('introContainer');
+      const video = document.getElementById('introVideo');
+      const skipButton = document.getElementById('skipButton');
+      const videoStatus = document.getElementById('videoStatus');
+      const videoError = document.getElementById('videoError');
+      const mainSite = document.getElementById('mainSite');
+      const navbar = document.getElementById('navbar');
+      const navInner = document.getElementById('navInner');
+      const navLinks = document.getElementById('navLinks');
+      const hamburgerBtn = document.getElementById('hamburgerBtn');
+      const mobilePanel = document.getElementById('mobilePanel');
+      const yearSpan = document.getElementById('yearSpan');
+
+      if (yearSpan) yearSpan.textContent = new Date().getFullYear();
+
+      // states & timers
+      let revealed = false;
+      const AUTO_SKIP_MS = 10000;
+      const ERROR_SKIP_MS = 3000;
+      let autoTimer = null;
+      let safetyTimer = null;
+
+      function revealSite() {
+        if (revealed) return;
+        revealed = true;
+
+        if (introContainer) {
+          introContainer.style.pointerEvents = 'none';
+          introContainer.classList.add('fading');
+        }
+
+        try { if (video && !video.paused) video.pause(); } catch(e){}
+
+        setTimeout(() => {
+          if (introContainer) introContainer.classList.add('hidden');
+          if (mainSite) {
+            mainSite.classList.add('visible');
+            mainSite.removeAttribute('aria-hidden');
+          }
+          document.body.classList.add('revealed');
+          document.body.style.overflow = 'auto';
+
+          const firstHeading = mainSite ? mainSite.querySelector('h1, h2, h3') : null;
+          if (firstHeading && typeof firstHeading.focus === 'function') {
+            firstHeading.setAttribute('tabindex','-1');
+            firstHeading.focus({preventScroll:true});
+          }
+          if (REDIRECT_URL) window.location.href = REDIRECT_URL;
+        }, 520);
+      }
+
+      // auto-safety
+      function startAutoTimer(){
+        clearAutoTimer();
+        autoTimer = setTimeout(() => {
+          if (!revealed && (!video || video.paused || video.currentTime === 0)) revealSite();
+        }, AUTO_SKIP_MS);
+      }
+      function clearAutoTimer(){ if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; } }
+      safetyTimer = setTimeout(() => { if (!revealed) revealSite(); }, AUTO_SKIP_MS + 8000);
+
+      // video events
+      if (video) {
+        startAutoTimer();
+
+        video.addEventListener('canplay', () => { if (videoStatus) videoStatus.style.display = 'none'; });
+        video.addEventListener('canplaythrough', () => { if (videoStatus) videoStatus.style.display = 'none'; });
+        video.addEventListener('playing', () => { clearAutoTimer(); if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; } });
+        video.addEventListener('ended', () => { revealSite(); });
+        video.addEventListener('error', (ev) => {
+          if (videoStatus) videoStatus.style.display = 'none';
+          if (videoError) videoError.classList.remove('hidden');
+          setTimeout(revealSite, ERROR_SKIP_MS);
+        });
+      } else {
+        setTimeout(revealSite, 300);
+      }
+
+      // skip interactions
+      if (skipButton) skipButton.addEventListener('click', (e) => { e.preventDefault(); revealSite(); });
+
+      // ESC to skip or close mobile panel
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (mobilePanel && mobilePanel.style.display === 'flex') {
+            closeMobilePanel();
+            return;
+          }
+          revealSite();
+        }
+      });
+
+      // scroll effect on nav
+      window.addEventListener('scroll', () => {
+        document.querySelector('nav')?.classList.toggle('scrolled', window.scrollY > 30);
+      });
+
+      // smooth scroll offset
+      document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function(evt){
+          const href = this.getAttribute('href');
+          if (!href || href === '#') return;
+          const target = document.querySelector(href);
+          if (target) {
+            evt.preventDefault();
+            const offset = 84;
+            const top = target.getBoundingClientRect().top + window.pageYOffset - offset;
+            window.scrollTo({ top, behavior: 'smooth' });
+            if (mobilePanel && mobilePanel.style.display === 'flex') closeMobilePanel();
+          }
+        });
+      });
+
+      // mobile panel cloning links
+      function openMobilePanel() {
+        if (!mobilePanel || !navLinks) return;
+        mobilePanel.innerHTML = '';
+        const links = navLinks.querySelectorAll('a');
+        links.forEach(a => {
+          const clone = a.cloneNode(true);
+          clone.addEventListener('click', () => closeMobilePanel());
+          mobilePanel.appendChild(clone);
+        });
+        mobilePanel.style.display = 'flex';
+        mobilePanel.setAttribute('aria-hidden','false');
+        if (hamburgerBtn) hamburgerBtn.setAttribute('aria-expanded','true');
+      }
+      function closeMobilePanel() {
+        if (!mobilePanel) return;
+        mobilePanel.style.display = 'none';
+        mobilePanel.setAttribute('aria-hidden','true');
+        if (hamburgerBtn) hamburgerBtn.setAttribute('aria-expanded','false');
+        if (hamburgerBtn) hamburgerBtn.focus();
+      }
+      if (hamburgerBtn) {
+        hamburgerBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (mobilePanel.style.display === 'flex') closeMobilePanel(); else openMobilePanel();
+        });
+      }
+
+      // interactions to reveal while intro visible:
+      // wheel, upward swipe, drag up
+      let touchStartY = null;
+      let mouseStartY = null;
+
+      function onTouchStart(e){ if (!e.touches || !e.touches[0]) return; touchStartY = e.touches[0].clientY; }
+      function onTouchEnd(e){
+        if (touchStartY === null) return;
+        const endY = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientY : null;
+        if (endY === null) { touchStartY = null; return; }
+        if (endY - touchStartY < -80) revealSite(); // swipe up
+        touchStartY = null;
+      }
+      function onMouseDown(e){ mouseStartY = e.clientY; }
+      function onMouseUp(e){
+        if (mouseStartY === null) return;
+        const delta = e.clientY - mouseStartY;
+        if (delta < -80) revealSite(); // drag up
+        mouseStartY = null;
+      }
+      function onWheel(e){
+        if (!revealed && Math.abs(e.deltaY) > 50) revealSite();
+      }
+
+      if (introContainer) {
+        introContainer.addEventListener('touchstart', onTouchStart, {passive:true});
+        introContainer.addEventListener('touchend', onTouchEnd, {passive:true});
+        introContainer.addEventListener('mousedown', onMouseDown);
+        introContainer.addEventListener('mouseup', onMouseUp);
+        window.addEventListener('wheel', onWheel, {passive:true});
+      }
+
+      // cleanup
+      window.addEventListener('beforeunload', () => {
+        clearAutoTimer();
+        if (safetyTimer) clearTimeout(safetyTimer);
+        try {
+          introContainer.removeEventListener('touchstart', onTouchStart);
+          introContainer.removeEventListener('touchend', onTouchEnd);
+          introContainer.removeEventListener('mousedown', onMouseDown);
+          introContainer.removeEventListener('mouseup', onMouseUp);
+          window.removeEventListener('wheel', onWheel);
+        } catch(e){}
+      });
+    })();
+  </script>
+</body>
+</html>
